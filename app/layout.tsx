@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "Paycheck Planner",
   description: "Split your bills into pay periods, tick them off, save, and pay off debt faster, with an AI budgeting assistant.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Paycheck", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Financial Freedom", statusBarStyle: "black-translucent" },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1240e0" };

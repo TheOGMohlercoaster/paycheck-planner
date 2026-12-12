@@ -1,6 +1,6 @@
 {
   "name": "Paycheck Planner",
-  "short_name": "Paycheck",
+  "short_name": "Financial Freedom",
   "description": "Household budget by pay period, with debt payoff plan and AI assistant.",
   "start_url": "/",
   "display": "standalone",
