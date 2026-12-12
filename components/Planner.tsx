@@ -16,52 +16,75 @@ function Strip({ status }: { status?: string }) {
 
 export default function Planner() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [recovering, setRecovering] = useState(false);
   useEffect(() => {
     const s = sb();
     s.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = s.auth.onAuthStateChange((_e, ss) => setSession(ss));
+    const { data } = s.auth.onAuthStateChange((ev, ss) => { setSession(ss); if (ev === "PASSWORD_RECOVERY") setRecovering(true); });
     return () => data.subscription.unsubscribe();
   }, []);
   if (session === undefined) return <Strip status="Loading…" />;
+  if (recovering && session) return <NewPassword onDone={() => setRecovering(false)} />;
   if (!session) return <SignIn />;
   return <Home session={session} />;
 }
 
-/* ---------- sign in with an emailed 6-digit code (works inside a home-screen app) ---------- */
+/* ---------- sign in with email + password ---------- */
 function SignIn() {
-  const [email, setEmail] = useState(""), [code, setCode] = useState(""), [sent, setSent] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  async function send(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr("");
-    const { error } = await sb().auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
-    setBusy(false); if (error) setErr(error.message); else setSent(true);
-  }
-  async function verify(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr("");
-    const { error } = await sb().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
-    setBusy(false); if (error) setErr("That code didn't work. Check it, or send a new one.");
+  const [mode, setMode] = useState<"in" | "up" | "forgot">("in");
+  const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [note, setNote] = useState("");
+  async function go(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr(""); setNote("");
+    const a = sb().auth, em = email.trim();
+    if (mode === "in") {
+      const { error } = await a.signInWithPassword({ email: em, password: pw });
+      if (error) setErr(error.message === "Invalid login credentials" ? "That email and password don't match. Try again, or create an account." : error.message);
+    } else if (mode === "up") {
+      const { data, error } = await a.signUp({ email: em, password: pw });
+      if (error) setErr(error.message);
+      else if (!data.session) setNote("Check your email to confirm your account, then come back and sign in.");
+    } else {
+      const { error } = await a.resetPasswordForEmail(em, { redirectTo: window.location.origin });
+      if (error) setErr(error.message); else setNote("If that email has an account, a reset link is on its way.");
+    }
+    setBusy(false);
   }
   return (<>
     <Strip />
     <div className="gate">
       <h2 style={{ fontSize: 32, margin: "0 0 8px" }}>Every paycheck, planned.</h2>
       <p className="note" style={{ marginBottom: 18 }}>See what to pay from each check, tick bills off together with your partner, and get a debt payoff plan with an AI assistant to answer money questions.</p>
-      {!sent ? (
-        <form className="card" onSubmit={send}>
-          <label className="fld">Email<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
-          <button className="btn" disabled={busy}>{busy ? "Sending…" : "Email me a sign-in code"}</button>
-          {err && <p className="err">{err}</p>}
-        </form>
-      ) : (
-        <form className="card" onSubmit={verify}>
-          <p style={{ margin: 0 }}>We sent a 6-digit code to <b>{email}</b>.</p>
-          <label className="fld">Code<input inputMode="numeric" autoComplete="one-time-code" maxLength={10} required value={code} onChange={e => setCode(e.target.value)} /></label>
-          <button className="btn" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
-          <button type="button" className="lk" onClick={() => { setSent(false); setCode(""); }}>Use a different email</button>
-          {err && <p className="err">{err}</p>}
-        </form>
-      )}
+      <div className="srow" style={{ marginBottom: 12 }}>
+        <button className={"btn" + (mode === "in" ? "" : " ghost")} onClick={() => { setMode("in"); setErr(""); setNote(""); }}>Sign in</button>
+        <button className={"btn" + (mode === "up" ? "" : " ghost")} onClick={() => { setMode("up"); setErr(""); setNote(""); }}>Create account</button>
+      </div>
+      <form className="card" onSubmit={go}>
+        <label className="fld">Email<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
+        {mode !== "forgot" && <label className="fld">Password{mode === "up" ? " (at least 8 characters)" : ""}
+          <input type="password" required minLength={mode === "up" ? 8 : 1} autoComplete={mode === "up" ? "new-password" : "current-password"} value={pw} onChange={e => setPw(e.target.value)} /></label>}
+        <button className="btn" disabled={busy}>{busy ? "One moment…" : mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Email me a reset link"}</button>
+        {mode === "in" && <button type="button" className="lk" onClick={() => { setMode("forgot"); setErr(""); }}>Forgot password?</button>}
+        {mode === "forgot" && <button type="button" className="lk" onClick={() => setMode("in")}>Back to sign in</button>}
+        {err && <p className="err">{err}</p>}
+        {note && <p className="note" style={{ margin: 0 }}>{note}</p>}
+      </form>
     </div>
   </>);
+}
+
+/* ---------- set a new password after a reset link ---------- */
+function NewPassword({ onDone }: { onDone: () => void }) {
+  const [pw, setPw] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  async function go(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true);
+    const { error } = await sb().auth.updateUser({ password: pw });
+    setBusy(false); if (error) setErr(error.message); else onDone();
+  }
+  return (<><Strip /><div className="gate"><form className="card" onSubmit={go}>
+    <h2 style={{ margin: 0 }}>Choose a new password</h2>
+    <label className="fld">New password (at least 8 characters)<input type="password" required minLength={8} autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
+    <button className="btn" disabled={busy}>Save password</button>{err && <p className="err">{err}</p>}
+  </form></div></>);
 }
 
 /* ---------- create or join a household ---------- */

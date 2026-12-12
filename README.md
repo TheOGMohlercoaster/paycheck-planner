@@ -21,13 +21,8 @@ You need free accounts at **GitHub**, **Supabase** (supabase.com) and **Vercel**
 ### 1. Supabase: database and sign-in
 1. At supabase.com, click **New project**. Name it `paycheck-planner`, set a database password and save it somewhere safe, and pick the region closest to you (US Central works for Missouri).
 2. When it finishes, open **SQL Editor**, click **New query**, paste the whole contents of `supabase/schema.sql` and click **Run**. You should see "Success."
-3. Go to **Authentication → Sign In / Providers** and make sure **Email** is turned on.
-4. Go to **Authentication → Emails → Magic Link** and replace the message body with:
-   ```
-   <h2>Your Paycheck Planner sign-in code</h2>
-   <p>Enter this code in the app: <b style="font-size:24px">{{ .Token }}</b></p>
-   ```
-   The app signs people in with a 6-digit code. That works inside a home-screen app, where email links can open the wrong browser.
+3. Go to **Authentication → Sign In / Providers → Email**. Make sure **Email** is on. Turn **Confirm email** off for now and click **Save**. The app uses email + password, so nobody needs an email to get in.
+4. (Later, before opening to the public) Connect an email service under **Authentication → Emails → SMTP Settings** (for example Resend, free tier). Then turn **Confirm email** back on and "Forgot password" emails will work for everyone. Supabase's built-in sender only delivers to your own team's addresses.
 5. Go to **Project Settings → API** and copy the **Project URL** and the **anon public** key for step 3.
 
 > Supabase's built-in email sender only sends a few emails per hour, which is fine for testing. Before inviting lots of people, connect a real email service under **Authentication → Emails → SMTP Settings** (for example Resend, which has a free tier).
@@ -50,11 +45,11 @@ You need free accounts at **GitHub**, **Supabase** (supabase.com) and **Vercel**
 4. Back in Supabase, go to **Authentication → URL Configuration** and set **Site URL** to that link.
 
 ### 4. Start using it
-1. Open the link on your phone, enter your email and type in the code you receive.
+1. Open the link on your phone and tap **Create account** (email + password).
 2. Choose **Start a new budget**.
 3. Add it to your home screen. On iPhone, open the link in Safari, tap Share, then **Add to Home Screen**. On Android, open it in Chrome, tap ⋮, then **Add to Home screen**.
 4. Open **Setup**, enter your paychecks and a payday, and copy your **invite code**.
-5. Your partner opens the same link, signs in with their own email, chooses **Join my partner's** and enters the code.
+5. Your partner opens the same link, creates their own account, chooses **Join my partner's** and enters the code.
 
 ---
 
