@@ -95,7 +95,7 @@ function Onboard({ onDone }: { onDone: () => void }) {
     const { error } = mode === "create"
       ? await sb().rpc("create_household", { p_name: name, p_display_name: me.trim() })
       : await sb().rpc("join_household", { p_code: code, p_display_name: me.trim() });
-    setBusy(false); if (error) setErr(error.message); else onDone();
+    if (error) { setBusy(false); setErr(error.message); } else onDone();
   }
   return (<>
     <Strip />
@@ -130,7 +130,8 @@ function Home({ session }: { session: Session }) {
 
   const loadAll = useCallback(async () => {
     const s = sb();
-    const { data: m } = await s.from("household_members").select("household_id").eq("user_id", uid).limit(1);
+    const { data: m, error: me } = await s.from("household_members").select("household_id").eq("user_id", uid).order("joined_at", { ascending: true }).limit(1);
+    if (me) { setStatus("Couldn't load your budget: " + me.message); return; }
     if (!m || !m.length) { setHH(null); setStatus(""); return; }
     const id = m[0].household_id as string;
     const [h, mm, ex, pe] = await Promise.all([
@@ -167,7 +168,7 @@ function Home({ session }: { session: Session }) {
     return () => { s.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
   }, [hh?.id, loadAll]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (hh === undefined) return <Strip status={status} />;
+  if (hh === undefined) return <><Strip status={status} />{status.startsWith("Couldn't") && <div className="gate"><div className="card"><p style={{ margin: 0 }}>{status}</p><button className="btn" onClick={loadAll}>Try again</button></div></div>}</>;
   if (hh === null) return <Onboard onDone={loadAll} />;
 
   const S = withDefaults(hh.settings);

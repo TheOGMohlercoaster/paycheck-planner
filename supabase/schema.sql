@@ -59,6 +59,13 @@ create table if not exists public.ai_usage (
   primary key (user_id, month)
 );
 
+-- Signed-in users need table access; row level security below still limits them to their own households.
+-- (Newer Supabase projects no longer grant this automatically.)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.households, public.household_members, public.expenses, public.periods to authenticated;
+grant select on public.ai_usage to authenticated;
+revoke all on public.households, public.household_members, public.expenses, public.periods, public.ai_usage from anon;
+
 -- Membership check used by every policy. security definer avoids recursive policy checks.
 create or replace function public.is_member(hid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
